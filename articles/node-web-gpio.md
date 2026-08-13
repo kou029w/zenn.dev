@@ -63,6 +63,12 @@ npm のためのファイル package.json を作成します。
 npm init -y
 ```
 
+ECMAScript モジュール（ESM）を有効にするため、`package.json` に `"type": "module"` を追加します。
+
+```shell
+npm pkg set type=module
+```
+
 作業用のディレクトリの中に npm パッケージ [node-web-gpio](https://www.npmjs.com/package/node-web-gpio) と [node-web-i2c](https://www.npmjs.com/package/node-web-i2c) をインストールします。
 
 ```sh
@@ -88,24 +94,20 @@ editor main.js
 テキストエディターで main.js を次のように書きます。
 
 ```js
-const { requestGPIOAccess } = require("node-web-gpio");
-const sleep = require("util").promisify(setTimeout);
+import { requestGPIOAccess } from "node-web-gpio";
+import { setTimeout as sleep } from "node:timers/promises";
 
-async function blink() {
-  const gpioAccess = await requestGPIOAccess();
-  const port = gpioAccess.ports.get(26);
+const gpioAccess = await requestGPIOAccess();
+const gpioPort = gpioAccess.ports.get(26);
 
-  await port.export("out");
+await gpioPort.export("out");
 
-  for (;;) {
-    await port.write(1);
-    await sleep(1000);
-    await port.write(0);
-    await sleep(1000);
-  }
+while (true) {
+  await gpioPort.write(1);
+  await sleep(1000);
+  await gpioPort.write(0);
+  await sleep(1000);
 }
-
-blink();
 ```
 
 書き終えたら保存します。
@@ -125,19 +127,14 @@ CHIRIMEN ブラウザーから利用できるいろいろなデバイスはす�
 たとえば、次のコードは[温度センサー ADT7410](http://akizukidenshi.com/catalog/g/gM-06675/)を利用して温度を表示するプログラムです。
 
 ```js
-const { requestI2CAccess } = require("node-web-i2c");
-const ADT7410 = require("@chirimen/adt7410");
+import { requestI2CAccess } from "node-web-i2c";
+import ADT7410 from "@chirimen/adt7410";
 
-async function measure() {
-  const i2cAccess = await requestI2CAccess();
-  const i2c1 = i2cAccess.ports.get(1);
-  const adt7410 = new ADT7410(i2c1, 0x48);
-  await adt7410.init();
-  const temperature = await adt7410.read();
-  console.log(`Temperature: ${temperature} ℃`);
-}
-
-measure();
+const i2cAccess = await requestI2CAccess();
+const adt7410 = new ADT7410(i2cAccess.ports.get(1), 0x48);
+await adt7410.init();
+const temperature = await adt7410.read();
+console.log(`Temperature: ${temperature} ℃`);
 ```
 
 コマンド `npm i @chirimen/adt7410` を実行すると、温度センサー ADT7410 を利用するための `@chirimen/adt7410` パッケージをインストールできます。
@@ -150,11 +147,11 @@ measure();
 
 CHIRIMEN ブラウザー版での API の差異をまとめると下記とのおりです。
 
-| CHIRIMEN ブラウザー版         | Node.js                                                                       |
-| ----------------------------- | ----------------------------------------------------------------------------- |
-| `navigator.requestGPIOAccess` | `const { requestGPIOAccess } = require("node-web-gpio");` `requestGPIOAccess` |
-| `navigator.requestI2CAccess`  | `const { requestI2CAccess } = require("node-web-i2c");` `requestI2CAccess`    |
-| `sleep`                       | `const sleep = require("util").promisify(setTimeout);` `sleep`                |
+| CHIRIMEN ブラウザー版         | Node.js                                                       |
+| ----------------------------- | ------------------------------------------------------------- |
+| `navigator.requestGPIOAccess` | `import { requestGPIOAccess } from "node-web-gpio";`          |
+| `navigator.requestI2CAccess`  | `import { requestI2CAccess } from "node-web-i2c";`            |
+| `sleep`                       | `export { setTimeout as sleep } from "node:timers/promises";` |
 
 以上です。
 この記事では、Raspberry Pi の Node.js から Web GPIO API と Web I2C API を扱う方法を説明しました。
